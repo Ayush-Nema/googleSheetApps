@@ -1,0 +1,355 @@
+/**
+ * Personal Expense Tracker — Google Apps Script backend.
+ * The Google Sheet this script is attached to is the database.
+ * Tabs (created automatically): Transactions, Categories, Rules.
+ */
+
+var SHEETS = {
+  TX: 'Transactions',
+  CAT: 'Categories',
+  RULES: 'Rules'
+};
+
+var TX_HEADERS = ['id', 'date', 'type', 'amount', 'category', 'payee', 'description',
+  'mode', 'note', 'source', 'ref', 'importKey', 'createdAt'];
+var CAT_HEADERS = ['name', 'kind', 'budget', 'order'];
+var RULE_HEADERS = ['pattern', 'category', 'createdAt'];
+
+// kind: expense = counts as spending, income = money in, excluded = ignored in totals
+var DEFAULT_CATEGORIES = [
+  ['Groceries', 'expense'], ['Food & Dining', 'expense'], ['Transport', 'expense'],
+  ['Fuel', 'expense'], ['Rent', 'expense'], ['Bills & Recharges', 'expense'],
+  ['Shopping', 'expense'], ['Health', 'expense'], ['Entertainment & Subscriptions', 'expense'],
+  ['Travel', 'expense'], ['EMI & Loans', 'expense'], ['Credit Card Bill', 'expense'],
+  ['Cash Withdrawal', 'expense'], ['Other', 'expense'],
+  ['Salary', 'income'], ['Interest', 'income'], ['Refunds & Cashback', 'income'], ['Other Income', 'income'],
+  ['Investments & SIP', 'excluded'], ['Self Transfer', 'excluded']
+];
+
+var DEFAULT_RULES = [
+  ['swiggy', 'Food & Dining'], ['zomato', 'Food & Dining'], ['eatsure', 'Food & Dining'],
+  ['blinkit', 'Groceries'], ['zepto', 'Groceries'], ['bigbasket', 'Groceries'], ['instamart', 'Groceries'],
+  ['dmart', 'Groceries'], ['jiomart', 'Groceries'],
+  ['uber', 'Transport'], ['olacabs', 'Transport'], ['ola cabs', 'Transport'], ['rapido', 'Transport'], ['irctc', 'Travel'],
+  ['makemytrip', 'Travel'], ['goibibo', 'Travel'], ['indigo', 'Travel'], ['redbus', 'Travel'],
+  ['amazon', 'Shopping'], ['flipkart', 'Shopping'], ['myntra', 'Shopping'], ['ajio', 'Shopping'], ['meesho', 'Shopping'],
+  ['airtel', 'Bills & Recharges'], ['jio', 'Bills & Recharges'], ['bescom', 'Bills & Recharges'],
+  ['electricity', 'Bills & Recharges'], ['bsnl', 'Bills & Recharges'], ['vodafone', 'Bills & Recharges'],
+  ['netflix', 'Entertainment & Subscriptions'], ['spotify', 'Entertainment & Subscriptions'],
+  ['hotstar', 'Entertainment & Subscriptions'], ['bookmyshow', 'Entertainment & Subscriptions'],
+  ['apollo', 'Health'], ['pharmeasy', 'Health'], ['1mg', 'Health'], ['netmeds', 'Health'],
+  ['indianoil', 'Fuel'], ['iocl', 'Fuel'], ['hpcl', 'Fuel'], ['bpcl', 'Fuel'], ['petrol', 'Fuel'],
+  ['zerodha', 'Investments & SIP'], ['groww', 'Investments & SIP'], ['mutual fund', 'Investments & SIP'],
+  ['atm wdl', 'Cash Withdrawal'], ['atm cash', 'Cash Withdrawal'],
+  ['salary', 'Salary'], ['int.pd', 'Interest'], ['interest', 'Interest'], ['credit interest', 'Interest'],
+  ['cashback', 'Refunds & Cashback'], ['refund', 'Refunds & Cashback']
+];
+
+/* ---------------- Web app entry ---------------- */
+
+function doGet() {
+  ensureSetup_();
+  return HtmlService.createHtmlOutputFromFile('Index')
+    .setTitle('Expense tracker')
+    .addMetaTag('viewport', 'width=device-width, initial-scale=1, maximum-scale=1')
+    .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.DEFAULT);
+}
+
+/* ---------------- Setup ---------------- */
+
+function ensureSetup_() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var tx = ss.getSheetByName(SHEETS.TX);
+  if (!tx) {
+    tx = ss.insertSheet(SHEETS.TX);
+    tx.getRange(1, 1, 1, TX_HEADERS.length).setValues([TX_HEADERS]).setFontWeight('bold');
+    tx.setFrozenRows(1);
+    // keep id, date, ref, importKey as plain text so Sheets doesn't reformat them
+    tx.getRange('A:B').setNumberFormat('@');
+    tx.getRange('K:M').setNumberFormat('@');
+  }
+  var cat = ss.getSheetByName(SHEETS.CAT);
+  if (!cat) {
+    cat = ss.insertSheet(SHEETS.CAT);
+    cat.getRange(1, 1, 1, CAT_HEADERS.length).setValues([CAT_HEADERS]).setFontWeight('bold');
+    cat.setFrozenRows(1);
+    var rows = DEFAULT_CATEGORIES.map(function (c, i) { return [c[0], c[1], '', i + 1]; });
+    cat.getRange(2, 1, rows.length, CAT_HEADERS.length).setValues(rows);
+  }
+  var rules = ss.getSheetByName(SHEETS.RULES);
+  if (!rules) {
+    rules = ss.insertSheet(SHEETS.RULES);
+    rules.getRange(1, 1, 1, RULE_HEADERS.length).setValues([RULE_HEADERS]).setFontWeight('bold');
+    rules.setFrozenRows(1);
+    var now = nowIso_();
+    var r = DEFAULT_RULES.map(function (x) { return [x[0], x[1], now]; });
+    rules.getRange(2, 1, r.length, RULE_HEADERS.length).setValues(r);
+  }
+  // remove the blank default sheet if it is still empty
+  var s1 = ss.getSheetByName('Sheet1');
+  if (s1 && ss.getSheets().length > 1 && s1.getLastRow() === 0) ss.deleteSheet(s1);
+}
+
+/** Run once from the editor (optional) to create the tabs and grant permissions. */
+function setup() { ensureSetup_(); }
+
+/* ---------------- Helpers ---------------- */
+
+function sheet_(name) { return SpreadsheetApp.getActiveSpreadsheet().getSheetByName(name); }
+
+function nowIso_() {
+  return Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "yyyy-MM-dd'T'HH:mm:ss");
+}
+
+function uid_() { return Utilities.getUuid().slice(0, 8) + Date.now().toString(36); }
+
+function cellStr_(v) {
+  if (v instanceof Date) return Utilities.formatDate(v, Session.getScriptTimeZone(), 'yyyy-MM-dd');
+  return v === null || v === undefined ? '' : String(v);
+}
+
+function readTable_(name, headers) {
+  var sh = sheet_(name);
+  var last = sh.getLastRow();
+  if (last < 2) return [];
+  var values = sh.getRange(2, 1, last - 1, headers.length).getValues();
+  var out = [];
+  for (var i = 0; i < values.length; i++) {
+    var row = values[i];
+    if (row.join('') === '') continue;
+    var o = { _row: i + 2 };
+    for (var j = 0; j < headers.length; j++) o[headers[j]] = row[j];
+    out.push(o);
+  }
+  return out;
+}
+
+function txToRow_(t) {
+  return TX_HEADERS.map(function (h) {
+    var v = t[h];
+    if (h === 'amount') return Number(v) || 0;
+    return v === undefined || v === null ? '' : String(v);
+  });
+}
+
+function cleanTx_(t) {
+  var out = {};
+  TX_HEADERS.forEach(function (h) { out[h] = h === 'amount' ? Number(t[h]) || 0 : cellStr_(t[h]); });
+  return out;
+}
+
+function findRowById_(sh, id) {
+  var last = sh.getLastRow();
+  if (last < 2) return -1;
+  var ids = sh.getRange(2, 1, last - 1, 1).getValues();
+  for (var i = 0; i < ids.length; i++) if (String(ids[i][0]) === String(id)) return i + 2;
+  return -1;
+}
+
+function withLock_(fn) {
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try { return fn(); } finally { lock.releaseLock(); }
+}
+
+function validateTx_(t) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(t.date || ''))) throw new Error('Invalid date');
+  if (!(Number(t.amount) > 0)) throw new Error('Amount must be more than 0');
+  if (t.type !== 'expense' && t.type !== 'income') throw new Error('Invalid type');
+}
+
+/* ---------------- API called from the app ---------------- */
+
+function getData() {
+  ensureSetup_();
+  var tx = readTable_(SHEETS.TX, TX_HEADERS).map(function (t) { return cleanTx_(t); });
+  var cats = readTable_(SHEETS.CAT, CAT_HEADERS).map(function (c) {
+    return { name: cellStr_(c.name), kind: cellStr_(c.kind) || 'expense',
+      budget: Number(c.budget) || 0, order: Number(c.order) || 0 };
+  }).filter(function (c) { return c.name; });
+  cats.sort(function (a, b) { return a.order - b.order; });
+  var rules = readTable_(SHEETS.RULES, RULE_HEADERS).map(function (r) {
+    return { pattern: cellStr_(r.pattern).toLowerCase(), category: cellStr_(r.category) };
+  }).filter(function (r) { return r.pattern && r.category; });
+  return { transactions: tx, categories: cats, rules: rules };
+}
+
+function addTransaction(t) {
+  validateTx_(t);
+  return withLock_(function () {
+    t.id = uid_();
+    t.createdAt = nowIso_();
+    t.source = t.source || 'manual';
+    sheet_(SHEETS.TX).appendRow(txToRow_(t));
+    return cleanTx_(t);
+  });
+}
+
+function updateTransaction(t) {
+  validateTx_(t);
+  return withLock_(function () {
+    var sh = sheet_(SHEETS.TX);
+    var row = findRowById_(sh, t.id);
+    if (row < 0) throw new Error('Transaction not found');
+    var existing = sh.getRange(row, 1, 1, TX_HEADERS.length).getValues()[0];
+    var merged = {};
+    TX_HEADERS.forEach(function (h, j) { merged[h] = t.hasOwnProperty(h) ? t[h] : existing[j]; });
+    sh.getRange(row, 1, 1, TX_HEADERS.length).setValues([txToRow_(merged)]);
+    return cleanTx_(merged);
+  });
+}
+
+function deleteTransaction(id) {
+  return withLock_(function () {
+    var sh = sheet_(SHEETS.TX);
+    var row = findRowById_(sh, id);
+    if (row > 0) sh.deleteRow(row);
+    return true;
+  });
+}
+
+/** Set the category on many transactions at once. updates = [{id, category}] */
+function setCategories(updates) {
+  return withLock_(function () {
+    var sh = sheet_(SHEETS.TX);
+    var last = sh.getLastRow();
+    if (last < 2 || !updates.length) return 0;
+    var col = TX_HEADERS.indexOf('category') + 1;
+    var ids = sh.getRange(2, 1, last - 1, 1).getValues().map(function (r) { return String(r[0]); });
+    var cats = sh.getRange(2, col, last - 1, 1).getValues();
+    var map = {};
+    updates.forEach(function (u) { map[u.id] = u.category; });
+    var n = 0;
+    for (var i = 0; i < ids.length; i++) {
+      if (map.hasOwnProperty(ids[i])) { cats[i][0] = map[ids[i]]; n++; }
+    }
+    sh.getRange(2, col, last - 1, 1).setValues(cats);
+    return n;
+  });
+}
+
+/**
+ * Import parsed statement rows.
+ * payload = { rows: [tx...], merges: [{id, importKey, ref, description, date}] }
+ * Rows whose importKey already exists are skipped (safe to re-import overlapping statements).
+ */
+function importTransactions(payload) {
+  return withLock_(function () {
+    var sh = sheet_(SHEETS.TX);
+    var existing = readTable_(SHEETS.TX, TX_HEADERS);
+    var keys = {};
+    existing.forEach(function (t) { if (t.importKey) keys[String(t.importKey)] = true; });
+
+    var now = nowIso_();
+    var toAdd = [];
+    var skipped = 0;
+    (payload.rows || []).forEach(function (t) {
+      if (!t.importKey || keys[t.importKey]) { skipped++; return; }
+      validateTx_(t);
+      keys[t.importKey] = true;
+      t.id = uid_();
+      t.createdAt = now;
+      t.source = 'import';
+      toAdd.push(txToRow_(t));
+    });
+    if (toAdd.length) {
+      sh.getRange(sh.getLastRow() + 1, 1, toAdd.length, TX_HEADERS.length).setValues(toAdd);
+    }
+
+    // merge statement rows into matching manual entries (keeps your category & note)
+    var merged = 0;
+    (payload.merges || []).forEach(function (m) {
+      if (keys[m.importKey]) return;
+      var row = findRowById_(sh, m.id);
+      if (row < 0) return;
+      var vals = sh.getRange(row, 1, 1, TX_HEADERS.length).getValues()[0];
+      var o = {};
+      TX_HEADERS.forEach(function (h, j) { o[h] = vals[j]; });
+      o.date = m.date || cellStr_(o.date);
+      o.importKey = m.importKey;
+      o.ref = m.ref || o.ref;
+      o.description = m.description || o.description;
+      o.mode = 'Bank';
+      o.source = 'manual+import';
+      sh.getRange(row, 1, 1, TX_HEADERS.length).setValues([txToRow_(o)]);
+      keys[m.importKey] = true;
+      merged++;
+    });
+    return { added: toAdd.length, skipped: skipped, merged: merged };
+  });
+}
+
+/* ---------------- Rules ---------------- */
+
+function saveRule(pattern, category) {
+  pattern = String(pattern || '').trim().toLowerCase();
+  if (!pattern || !category) throw new Error('Rule needs a pattern and a category');
+  return withLock_(function () {
+    var sh = sheet_(SHEETS.RULES);
+    var rules = readTable_(SHEETS.RULES, RULE_HEADERS);
+    for (var i = 0; i < rules.length; i++) {
+      if (String(rules[i].pattern).toLowerCase() === pattern) {
+        sh.getRange(rules[i]._row, 2).setValue(category);
+        return true;
+      }
+    }
+    sh.appendRow([pattern, category, nowIso_()]);
+    return true;
+  });
+}
+
+function deleteRule(pattern) {
+  pattern = String(pattern || '').toLowerCase();
+  return withLock_(function () {
+    var sh = sheet_(SHEETS.RULES);
+    var rules = readTable_(SHEETS.RULES, RULE_HEADERS);
+    for (var i = rules.length - 1; i >= 0; i--) {
+      if (String(rules[i].pattern).toLowerCase() === pattern) sh.deleteRow(rules[i]._row);
+    }
+    return true;
+  });
+}
+
+/* ---------------- Categories ---------------- */
+
+/** Replace the full category list. Renames are passed as {from: to} and applied to transactions and rules. */
+function saveCategories(list, renames) {
+  return withLock_(function () {
+    var sh = sheet_(SHEETS.CAT);
+    var last = sh.getLastRow();
+    if (last > 1) sh.getRange(2, 1, last - 1, CAT_HEADERS.length).clearContent();
+    var rows = list.map(function (c, i) {
+      return [String(c.name).trim(), c.kind || 'expense', Number(c.budget) || '', i + 1];
+    }).filter(function (r) { return r[0]; });
+    if (rows.length) sh.getRange(2, 1, rows.length, CAT_HEADERS.length).setValues(rows);
+
+    renames = renames || {};
+    var froms = Object.keys(renames);
+    if (froms.length) {
+      [[SHEETS.TX, TX_HEADERS.indexOf('category') + 1], [SHEETS.RULES, 2]].forEach(function (p) {
+        var s = sheet_(p[0]);
+        var n = s.getLastRow();
+        if (n < 2) return;
+        var rng = s.getRange(2, p[1], n - 1, 1);
+        var vals = rng.getValues();
+        var changed = false;
+        vals.forEach(function (v) {
+          if (renames.hasOwnProperty(v[0])) { v[0] = renames[v[0]]; changed = true; }
+        });
+        if (changed) rng.setValues(vals);
+      });
+    }
+    return true;
+  });
+}
+
+/* ---------------- Backup ---------------- */
+
+/** Makes a dated copy of the whole spreadsheet in your Google Drive. */
+function backupNow() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var name = ss.getName() + ' — backup ' +
+    Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd HHmm');
+  var copy = ss.copy(name);
+  return { name: name, url: copy.getUrl() };
+}
