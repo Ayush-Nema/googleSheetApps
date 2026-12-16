@@ -164,16 +164,16 @@
     <div class="kpis">
       <div class="kpi"><div class="label">Spent</div><div class="value" id="kSpent">–</div></div>
       <div class="kpi"><div class="label">Income</div><div class="value" id="kIncome">–</div></div>
-      <div class="kpi"><div class="label">Net saved</div><div class="value" id="kNet">–</div></div>
-      <div class="kpi"><div class="label">Transactions</div><div class="value" id="kCount">–</div></div>
+      <div class="kpi"><div class="label">Income minus expenses</div><div class="value" id="kNet">–</div></div>
+      <div class="kpi"><div class="label">Daily average spending</div><div class="value" id="kCount">–</div></div>
     </div>
 
     <div class="grid2">
       <div class="card">
-        <h3>Spending by category</h3>
+        <div class="row"><h3 class="grow">Spending by category</h3><select id="catVisual"><option value="bar">Bar</option><option value="donut">Donut</option></select></div>
         <div class="muted small" style="margin:-8px 0 8px">Tap a bar to see its transactions</div>
         <div class="chart-box tall"><canvas id="catChart"></canvas></div>
-        <details><summary>View as table</summary><div id="catTable"></div></details>
+        <details open><summary>Category totals and share</summary><div id="catTable"></div></details>
       </div>
       <div class="card">
         <div class="row" style="margin-bottom:8px">
@@ -185,7 +185,7 @@
       </div>
     </div>
 
-    <div class="grid2">
+    <div class="card"><h3>Monthly expense composition</h3><div class="chart-box"><canvas id="compositionChart"></canvas></div></div><div class="card"><h3>Category comparison with previous month</h3><div id="monthComparison"></div></div><div class="grid2">
       <div class="card">
         <h3>Top payees</h3>
         <div id="topPayees"></div>
@@ -215,7 +215,7 @@
       <div class="row" style="margin-top:8px">
         <input id="fMin" type="number" inputmode="decimal" placeholder="Min ₹" style="width:110px">
         <input id="fMax" type="number" inputmode="decimal" placeholder="Max ₹" style="width:110px">
-        <button class="btn" id="fClear">Clear filters</button>
+        <select id="fAccount" aria-label="Account"></select><select id="fMode" aria-label="Payment method"></select><button class="btn" id="fClear">Clear filters</button>
         <span class="grow"></span>
         <span id="fSummary" class="small muted"></span>
       </div>
@@ -236,7 +236,7 @@
         <h3 style="margin:0" class="grow">Transactions</h3>
         <select id="fSort"><option value="date">Newest first</option><option value="dateAsc">Oldest first</option><option value="amount">Largest amount</option></select>
       </div>
-      <ul class="tx-list" id="txList"></ul>
+      <div class="row" style="margin-bottom:10px"><select id="bulkCat"></select><button class="btn" id="bulkApply">Categorize selected</button></div><div id="txList"></div>
       <div style="text-align:center;margin-top:10px"><button class="btn" id="txMore" style="display:none">Show more</button></div>
     </div>
   </section>
@@ -245,8 +245,7 @@
   <section id="view-review" class="view">
     <div class="card">
       <h3>Transactions without a category</h3>
-      <div class="muted small">Grouped by payee. Tap a category to assign it to the whole group. With “Remember” on, future imports
-        from that payee are categorized automatically.</div>
+      <div class="muted small">Grouped by payee. Assign a category to the whole group, or use Transactions to categorize individual rows.</div>
     </div>
     <div id="reviewList"></div>
   </section>
@@ -254,11 +253,11 @@
   <!-- IMPORT -->
   <section id="view-import" class="view">
     <div class="card">
-      <h3>Import an SBI statement</h3>
+      <h3>Import a bank statement</h3><div class="field"><label for="importAccount">Bank account (required)</label><input id="importAccount" placeholder="e.g. SBI Savings" list="accountList"></div><div id="mapping"></div>
       <ol class="small muted" style="margin:0 0 12px;padding-left:18px">
         <li>OnlineSBI → <b>My Accounts &amp; Profile → Account Statement</b> (or YONO → Accounts → Statement).</li>
         <li>Pick a date range or month and download as <b>Excel</b>.</li>
-        <li>Choose the file below. Overlapping statements are fine — rows already imported are skipped.</li>
+        <li>Choose an account and file. Review the preview before importing. Existing records without an account must be assigned one before re-importing overlapping statements.</li>
       </ol>
       <input type="file" id="importFile" accept=".xls,.xlsx,.csv">
       <div class="small muted" style="margin-top:8px">Only the transaction rows are saved. The account details at the top of the statement are ignored.</div>
@@ -283,8 +282,8 @@
       </div>
     </div>
 
-    <div class="card">
-      <h3>Auto-categorize rules</h3>
+    <div class="card" style="display:none">
+      <h3>Auto-categorize rules (disabled)</h3>
       <div class="muted small" style="margin-bottom:8px">If a payee, UPI ID or description contains the text, the category is applied on import.
         Longer matches win.</div>
       <div class="row" style="margin-bottom:10px">
@@ -320,7 +319,7 @@
         <select id="mMode"><option>Cash</option><option>UPI</option><option>Debit Card</option><option>Credit Card</option><option>Amazon Pay</option><option>CRED</option><option>Bank</option><option>Other</option></select></div>
     </div>
     <div class="field"><label for="mPayee">Payee / what for (optional)</label><input id="mPayee" list="payeeList" placeholder="e.g. Vegetable vendor"><datalist id="payeeList"></datalist></div>
-    <div class="field"><label for="mNote">Note (optional)</label><input id="mNote"></div>
+    <div class="field"><label for="mAccount">Account</label><input id="mAccount" list="accountList" placeholder="e.g. SBI Savings or Cash"><datalist id="accountList"></datalist></div><div class="field"><label for="mNote">Note (optional)</label><input id="mNote"></div>
     <div class="field small muted" id="mDesc" style="display:none"></div>
     <div class="field small" id="mRuleWrap" style="display:none"><label class="row" style="gap:6px;color:var(--text)"><input type="checkbox" id="mRule" style="min-height:auto">
       <span id="mRuleText"></span></label></div>
@@ -350,7 +349,7 @@ function api(fn) {
     r[fn].apply(r, args);
   });
 }
-function fail(e) { toast('Error: ' + (e && e.message ? e.message : e)); console.error(e); }
+function fail(e) { toast('Error: ' + esc(e && e.message ? e.message : e)); console.error(e); }
 
 /* ============ Utils ============ */
 var $ = function (id) { return document.getElementById(id); };
@@ -438,7 +437,7 @@ function renderBadge() {
   var n = S.transactions.filter(function (t) { return !t.category; }).length;
   var b = $('reviewBadge'); b.style.display = n ? 'inline-block' : 'none'; b.textContent = n;
   var nudge = $('reviewNudge'); nudge.style.display = n ? 'inline' : 'none';
-  nudge.textContent = n + ' transaction' + (n === 1 ? '' : 's') + ' to review →';
+  nudge.textContent = money(S.transactions.filter(function(t){return !t.category&&t.type==='expense';}).reduce(function(s,t){return s+t.amount;},0),true)+' · '+ n + ' transaction' + (n === 1 ? '' : 's') + ' to review →';
 }
 function fillCategorySelects() {
   var opts = S.categories.map(function (c) { return '<option>' + esc(c.name) + '</option>'; }).join('');
@@ -446,10 +445,14 @@ function fillCategorySelects() {
   f.innerHTML = '<option value="">All categories</option><option value="__none">Uncategorized</option>' + opts;
   f.value = cur;
   var tc = $('trendCat'), tcur = tc.value;
-  tc.innerHTML = '<option value="">All spending</option>' + S.categories.filter(function (c) { return c.kind !== 'income'; })
+  tc.innerHTML = '<option value="">All spending</option>' + S.categories.filter(function (c) { return c.kind === 'expense'; })
     .map(function (c) { return '<option>' + esc(c.name) + '</option>'; }).join('');
   tc.value = tcur;
   $('rCat').innerHTML = opts;
+  var accounts = Array.from(new Set(S.transactions.map(function(t){return t.account;}).filter(Boolean))).sort();
+  var modes = Array.from(new Set(S.transactions.map(function(t){return t.mode;}).filter(Boolean))).sort();
+  [['fAccount',accounts,'All accounts'],['fMode',modes,'All methods']].forEach(function(x){var el=$(x[0]),v=el.value;el.innerHTML='<option value="">'+x[2]+'</option>'+x[1].map(function(a){return '<option>'+esc(a)+'</option>';}).join('');el.value=v;});
+  $('accountList').innerHTML=accounts.map(function(a){return '<option value="'+esc(a)+'">';}).join('');
   var payees = {};
   S.transactions.forEach(function (t) { if (t.payee && t.source !== 'import') payees[t.payee] = 1; });
   $('payeeList').innerHTML = Object.keys(payees).slice(0, 200).map(function (p) { return '<option value="' + esc(p) + '">'; }).join('');
@@ -525,7 +528,7 @@ function period() {
   }
   return { type: type, from: from, to: to, label: label };
 }
-['periodType', 'periodMonth', 'periodYear', 'periodFrom', 'periodTo', 'trendCat', 'trendIncome'].forEach(function (id) {
+['periodType', 'periodMonth', 'periodYear', 'periodFrom', 'periodTo', 'trendCat', 'trendIncome', 'catVisual'].forEach(function (id) {
   $(id).addEventListener('change', function () {
     var t = $('periodType').value;
     $('periodMonthWrap').style.display = t === 'month' ? '' : 'none';
@@ -541,7 +544,7 @@ $('reviewNudge').onclick = function () { show('review'); };
 function renderDashboard() {
   var P = period();
   var inP = S.transactions.filter(function (t) { return t.date >= P.from && t.date <= P.to; });
-  var spent = 0, income = 0, byCat = {}, byPayee = {};
+  var spent = 0, income = 0, byCat = Object.create(null), byPayee = Object.create(null);
   inP.forEach(function (t) {
     if (isSpending(t)) {
       spent += t.amount;
@@ -554,7 +557,9 @@ function renderDashboard() {
   $('kSpent').textContent = money(spent, true);
   $('kIncome').textContent = money(income, true);
   $('kNet').textContent = (income - spent < 0 ? '−' : '') + money(Math.abs(income - spent), true);
-  $('kCount').textContent = inP.length;
+  var days=Math.max(1,Math.round((new Date((P.to>today()?today():P.to)+'T00:00:00Z')-new Date(P.from+'T00:00:00Z'))/86400000)+1);
+  $('kCount').textContent = money(spent/days,true);
+  $('kCount').title=inP.length+' transactions';
 
   // category bars (one measure → one hue; identity comes from the axis labels)
   var cats = Object.keys(byCat).sort(function (a, b) { return byCat[b] - byCat[a]; });
@@ -567,6 +572,10 @@ function renderDashboard() {
   opts.onHover = function (e, els) { e.native.target.style.cursor = els.length ? 'pointer' : 'default'; };
   opts.interaction = { mode: 'nearest', axis: 'y', intersect: false };
   drawChart('catChart', { type: 'bar', data: { labels: cats, datasets: [barDataset('Spent', cats.map(function (c) { return byCat[c]; }), css('--series-1'), true)] }, options: opts });
+  if ($('catVisual').value==='donut') {
+    var palette=['#257de0','#169b83','#e6a23c','#9375c4','#db716c','#5c9fb5','#8b949e'];
+    drawChart('catChart',{type:'doughnut',data:{labels:cats,datasets:[{data:cats.map(function(c){return byCat[c];}),backgroundColor:cats.map(function(c,i){return c==='Uncategorized'?'#8b949e':palette[i%palette.length];})}]},options:{responsive:true,maintainAspectRatio:false,cutout:'65%',plugins:{legend:{position:'bottom',labels:{color:css('--text')}},tooltip:{callbacks:{label:function(c){return c.label+': '+money(c.raw)+' ('+Math.round(c.raw/spent*100)+'%)';}}}},onClick:opts.onClick}});
+  }
   $('catTable').innerHTML = cats.length ? '<table><thead><tr><th>Category</th><th class="num">Spent</th><th class="num">Share</th></tr></thead><tbody>' +
     cats.map(function (c) { return '<tr><td>' + esc(c) + '</td><td class="num">' + money(byCat[c]) + '</td><td class="num">' + (spent ? Math.round(byCat[c] / spent * 100) : 0) + '%</td></tr>'; }).join('') +
     '</tbody></table>' : '<div class="empty">No spending in this period</div>';
@@ -579,7 +588,8 @@ function renderDashboard() {
   var sp = {}, inc = {};
   S.transactions.forEach(function (t) {
     var m = t.date.slice(0, 7);
-    if (tc ? (t.type === 'expense' && t.category === tc) : isSpending(t)) sp[m] = (sp[m] || 0) + t.amount;
+    if (P.type === 'custom' && (t.date < P.from || t.date > P.to)) return;
+    if (tc ? (isSpending(t) && t.category === tc) : isSpending(t)) sp[m] = (sp[m] || 0) + t.amount;
     if (isIncome(t)) inc[m] = (inc[m] || 0) + t.amount;
   });
   while (months.length > 1 && !sp[months[0]] && !(showInc && inc[months[0]])) months.shift();
@@ -590,10 +600,21 @@ function renderDashboard() {
   to.onClick = function (e, els) {
     if (!els.length) return;
     var m = months[els[0].index], p = m.split('-');
-    openTransactions({ from: m + '-01', to: m + '-' + pad(lastDay(+p[0], +p[1])), cat: tc, type: 'expense' });
+    openTransactions({ from: m + '-01', to: m + '-' + pad(lastDay(+p[0], +p[1])), cat: els[0].datasetIndex === 1 ? '' : tc, type: els[0].datasetIndex === 1 ? 'income' : 'expense' });
   };
   drawChart('trendChart', { type: 'bar', data: { labels: months.map(monthLabel), datasets: ds }, options: to });
 
+  // monthly composition, consistent category colors across periods
+  var palette2=['#257de0','#169b83','#e6a23c','#9375c4','#db716c','#5c9fb5','#8b949e'];
+  var composition={}, totals=Object.create(null);
+  S.transactions.forEach(function(t){if(!isSpending(t)|| (P.type==='custom'&&(t.date<P.from||t.date>P.to)))return;var m=t.date.slice(0,7);if(months.indexOf(m)<0)return;var c=t.category||'Uncategorized';if(!composition[m])composition[m]=Object.create(null);composition[m][c]=(composition[m][c]||0)+t.amount;totals[c]=(totals[c]||0)+t.amount;});
+  var ranked=Object.keys(totals).sort(function(a,b){return totals[b]-totals[a];});var top=ranked.slice(0,6);var labels=top.concat(ranked.length>6?['Other categories']:[]);
+  var stack=labels.map(function(c,i){return barDataset(c,months.map(function(m){var v=composition[m]||{};return i===6?ranked.slice(6).reduce(function(s,k){return s+(v[k]||0);},0):v[c]||0;}),palette2[i%palette2.length]);});
+  var so=baseChartOpts(false);so.scales.x.stacked=true;so.scales.y.stacked=true;so.plugins.legend.display=true;
+  drawChart('compositionChart',{type:'bar',data:{labels:months.map(monthLabel),datasets:stack},options:so});
+  var prior=Object.create(null), prev=addMonths(P.from.slice(0,7),-1);
+  S.transactions.forEach(function(t){if(isSpending(t)&&t.date.slice(0,7)===prev&&(P.from.slice(0,7)!==today().slice(0,7)||Number(t.date.slice(8))<=Number(today().slice(8)))){var c=t.category||'Uncategorized';prior[c]=(prior[c]||0)+t.amount;}});
+  $('monthComparison').innerHTML=P.type!=='month'?'<div class="empty">Select a month to compare categories.</div>':'<table><thead><tr><th>Category</th><th class="num">'+monthLabel(prev)+'</th><th class="num">'+monthLabel(P.from.slice(0,7))+'</th><th class="num">Change</th></tr></thead><tbody>'+Array.from(new Set(cats.concat(Object.keys(prior)))).map(function(c){var a=prior[c]||0,b=byCat[c]||0;return '<tr><td>'+esc(c)+'</td><td class="num">'+money(a)+'</td><td class="num">'+money(b)+'</td><td class="num">'+(a?Math.round((b-a)/a*100)+'%':b?'New':'—')+'</td></tr>';}).join('')+'</tbody></table>';
   // top payees
   var pk = Object.keys(byPayee).sort(function (a, b) { return byPayee[b].sum - byPayee[a].sum; }).slice(0, 8);
   $('topPayees').innerHTML = pk.length ? '<table><thead><tr><th>Payee</th><th class="num">Times</th><th class="num">Spent</th></tr></thead><tbody>' +
@@ -635,11 +656,11 @@ function renderBudgets(P) {
 function openTransactions(f) {
   $('fSearch').value = f.search || ''; $('fFrom').value = f.from || ''; $('fTo').value = f.to || '';
   $('fCat').value = f.cat || ''; $('fType').value = f.type || ''; $('fSource').value = '';
-  $('fMin').value = ''; $('fMax').value = '';
+  $('fMin').value = ''; $('fMax').value = ''; $('fAccount').value=''; $('fMode').value='';
   UI.txShown = 100;
   show('transactions');
 }
-['fSearch', 'fFrom', 'fTo', 'fCat', 'fType', 'fSource', 'fMin', 'fMax', 'fSort', 'cGroup'].forEach(function (id) {
+['fSearch', 'fFrom', 'fTo', 'fCat', 'fType', 'fSource', 'fMin', 'fMax', 'fSort', 'cGroup', 'fAccount', 'fMode'].forEach(function (id) {
   $(id).addEventListener(id === 'fSearch' || id === 'fMin' || id === 'fMax' ? 'input' : 'change', function () { UI.txShown = 100; renderTransactions(); });
 });
 $('fClear').onclick = function () { openTransactions({}); };
@@ -655,6 +676,8 @@ function filteredTx() {
   var q = $('fSearch').value.trim().toLowerCase(), from = $('fFrom').value, to = $('fTo').value, cat = $('fCat').value,
     type = $('fType').value, src = $('fSource').value, min = parseFloat($('fMin').value), max = parseFloat($('fMax').value);
   return S.transactions.filter(function (t) {
+    if ($('fAccount').value && t.account !== $('fAccount').value) return false;
+    if ($('fMode').value && t.mode !== $('fMode').value) return false;
     if (from && t.date < from) return false;
     if (to && t.date > to) return false;
     if (cat === '__none' ? t.category : (cat && t.category !== cat)) return false;
@@ -684,17 +707,14 @@ function renderTransactions() {
   $('fSummary').textContent = list.length + ' transactions · Spent ' + money(spent, true) + ' · Income ' + money(inc, true);
 
   var shown = list.slice(0, UI.txShown);
-  $('txList').innerHTML = shown.length ? shown.map(function (t) {
-    var sub = [t.category ? '<span class="chip">' + esc(t.category) + '</span>' : '<span class="chip warn">Uncategorized</span>'];
-    if (t.note) sub.push(esc(t.note));
-    else if (t.source.indexOf('import') >= 0) sub.push(esc(extractVpa(t.description) || t.description));
-    else if (t.mode) sub.push(esc(t.mode));
-    return '<li class="tx" data-id="' + esc(t.id) + '"><div class="date">' + fmtDate(t.date) + '</div><div class="main"><div class="payee">' +
-      esc(t.payee || t.description || '—') + '</div><div class="sub">' + sub.join(' · ') + '</div></div><div class="amt ' + (t.type === 'income' ? 'income' : '') + '">' +
-      (t.type === 'income' ? '+' : '') + money(t.amount) + '</div></li>';
-  }).join('') : '<li class="empty">No transactions match these filters.</li>';
+  $('txList').innerHTML = shown.length ? '<div style="overflow:auto"><table><thead><tr><th><input type="checkbox" id="selectAllTx" aria-label="Select visible rows"></th><th>Date</th><th>Payee</th><th>Account</th><th>Category</th><th class="num">Amount</th><th></th></tr></thead><tbody>'+shown.map(function(t){
+    return '<tr><td><input type="checkbox" class="txSelect" value="'+esc(t.id)+'" aria-label="Select transaction"></td><td>'+esc(fmtDate(t.date))+'</td><td>'+esc(t.payee||t.description||'—')+'</td><td>'+esc(t.account||'Unassigned')+'</td><td><select class="inlineCat" data-id="'+esc(t.id)+'"><option value="">Uncategorized</option>'+catsFor(t.type).map(function(c){return '<option'+(c.name===t.category?' selected':'')+'>'+esc(c.name)+'</option>';}).join('')+'</select></td><td class="num">'+(t.type==='income'?'+':'')+money(t.amount)+'</td><td><button class="link editTx" data-id="'+esc(t.id)+'">Edit</button></td></tr>';
+  }).join('')+'</tbody></table></div>' : '<div class="empty">No transactions match these filters.</div>';
   $('txMore').style.display = list.length > UI.txShown ? 'inline-block' : 'none';
-  $('txList').querySelectorAll('.tx').forEach(function (li) { li.onclick = function () { openModal(li.dataset.id); }; });
+  if($('selectAllTx')) $('selectAllTx').onchange=function(){var checked=this.checked;document.querySelectorAll('.txSelect').forEach(function(x){x.checked=checked;});};
+  document.querySelectorAll('.editTx').forEach(function(b){b.onclick=function(){openModal(b.dataset.id);};});
+  document.querySelectorAll('.inlineCat').forEach(function(el){el.onchange=function(){var value=el.value;el.disabled=true;api('setCategories',[{id:el.dataset.id,category:value}]).then(function(){return load();}).catch(function(e){fail(e);renderTransactions();});};});
+  $('bulkCat').innerHTML='<option value="">Choose category</option>'+S.categories.map(function(c){return '<option>'+esc(c.name)+'</option>';}).join('');
 
   // flexible chart of the filtered set
   var g = $('cGroup').value, metric = UI.metric, sums = {}, labels;
@@ -722,6 +742,7 @@ function renderTransactions() {
     keys.map(function (k) { return sums[k] || 0; }), css(metric === 'income' ? '--series-2' : '--series-1'), horizontal)] }, options: o });
 }
 
+$('bulkApply').onclick=function(){var cat=$('bulkCat').value, ids=Array.from(document.querySelectorAll('.txSelect:checked')).map(function(x){return x.value;});if(!cat||!ids.length){toast('Select rows and a category');return;}var btn=this;btn.disabled=true;api('setCategories',ids.map(function(id){return {id:id,category:cat};})).then(load).catch(fail).finally(function(){btn.disabled=false;});};
 /* ============ Add / edit modal ============ */
 function usageCounts() {
   var n = {};
@@ -747,7 +768,7 @@ function setModalType(type) {
 $('mType').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) setModalType(b.dataset.v); });
 function updateRuleBox() {
   var t = UI.editing;
-  var show = t && t.source.indexOf('import') >= 0 && UI.mCat && UI.mCat !== t.category;
+  var show = false;
   $('mRuleWrap').style.display = show ? 'block' : 'none';
   if (show) {
     var key = payeeKey(t);
@@ -769,7 +790,7 @@ function openModal(id) {
   }
   modeSel.value = mode;
   $('mPayee').value = t ? t.payee : '';
-  $('mNote').value = t ? t.note : '';
+  $('mNote').value = t ? t.note : ''; $('mAccount').value = t ? (t.account || '') : '';
   UI.mCat = t ? t.category : '';
   setModalType(t ? t.type : 'expense');
   $('mDelete').style.display = t ? 'inline-block' : 'none';
@@ -792,7 +813,7 @@ function saveModal(another) {
   if (!$('mDate').value) { toast('Pick a date'); return; }
   var t = UI.editing;
   var rec = { type: UI.mType, amount: Math.round(amt * 100) / 100, date: $('mDate').value, category: UI.mCat,
-    mode: $('mMode').value, payee: $('mPayee').value.trim(), note: $('mNote').value.trim() };
+    mode: $('mMode').value, account: $('mAccount').value.trim(), payee: $('mPayee').value.trim(), note: $('mNote').value.trim() };
   var btns = [$('mSave'), $('mSaveAnother')]; btns.forEach(function (b) { b.disabled = true; });
   var done = function () { btns.forEach(function (b) { b.disabled = false; }); };
   var p;
@@ -808,7 +829,7 @@ function saveModal(another) {
   }
   p.then(function () {
     done();
-    toast(t ? 'Saved' : 'Added ' + money(rec.amount) + (rec.category ? ' · ' + rec.category : ''));
+    toast(t ? 'Saved' : 'Added ' + money(rec.amount) + (rec.category ? ' · ' + esc(rec.category) : ''));
     fillCategorySelects();
     if (another) { $('mAmount').value = ''; $('mPayee').value = ''; $('mNote').value = ''; UI.mCat = ''; renderModalCats(); $('mAmount').focus(); }
     else closeModal();
@@ -858,7 +879,7 @@ function renderReview() {
       (g.type === 'income' ? 'money in' : 'money out') + '</span><div class="small muted">' + g.items.length + ' transaction' + (g.items.length > 1 ? 's' : '') +
       ' · ' + money(g.sum) + ' · latest ' + fmtDate(g.items.map(function (x) { return x.date; }).sort().pop(), true) + '</div>' +
       '<div class="small muted" style="word-break:break-all">' + esc(extractVpa(ex.description) ? 'UPI ID: ' + extractVpa(ex.description) : (ex.description || ex.note || '')) + '</div></div>' +
-      '<label class="small row" style="gap:4px"><input type="checkbox" class="remember" checked style="min-height:auto"> Remember</label></div>' +
+      '<label class="small row" style="display:none"><input type="checkbox" class="remember" style="min-height:auto"> Remember</label></div>' +
       '<div class="chips" style="margin-top:10px">' + catsFor(g.type).map(function (c) { return '<button data-c="' + esc(c.name) + '">' + esc(c.name) + '</button>'; }).join('') + '</div></div>';
   }).join('') + (list.length > 40 ? '<div class="muted small">Showing 40 of ' + list.length + ' payees. Categorize these to see more.</div>' : '');
   $('reviewList').querySelectorAll('.group').forEach(function (el) {
@@ -873,7 +894,7 @@ function renderReview() {
           if (remember && g.key) return api('saveRule', g.key, cat).then(function () {
             S.rules = S.rules.filter(function (r) { return r.pattern !== g.key; }); S.rules.push({ pattern: g.key, category: cat });
           });
-        }).then(function () { toast(ids.length + ' → ' + cat); renderBadge(); renderReview(); }).catch(function (e) { el.style.opacity = 1; fail(e); });
+        }).then(function () { toast(ids.length + ' → ' + esc(cat)); renderBadge(); renderReview(); }).catch(function (e) { el.style.opacity = 1; fail(e); });
       };
     });
   });
@@ -934,7 +955,7 @@ function extractPayee(desc) {
 }
 function norm(s) { return String(s || '').toLowerCase().replace(/[^a-z0-9]/g, ''); }
 
-function parseStatement(rows) {
+function parseStatement(rows, mapping) {
   // find the header row: has a date column and a debit/withdrawal column
   var h = -1, col = {};
   for (var i = 0; i < Math.min(rows.length, 60); i++) {
@@ -955,7 +976,8 @@ function parseStatement(rows) {
       break;
     }
   }
-  if (h < 0 || col.date == null || col.debit == null) throw new Error('Could not find the transaction table (Txn Date / Debit / Credit columns) in this file.');
+  if(mapping){h=mapping.header;col=mapping.col;}
+  if (h < 0 || col.date == null || col.debit == null || col.credit == null) throw new Error('Could not find the transaction table (Txn Date / Debit / Credit columns) in this file.');
   var out = [];
   for (var r = h + 1; r < rows.length; r++) {
     var row = rows[r];
@@ -968,6 +990,8 @@ function parseStatement(rows) {
       continue;
     }
     if (!debit && !credit) continue;
+    var check = new Date(date+'T00:00:00Z');
+    if(!isFinite(check.getTime())||check.toISOString().slice(0,10)!==date|| (debit && credit)) throw new Error('Invalid date or both debit and credit on row '+(r+1));
     var bal = col.bal != null ? String(row[col.bal] || '').replace(/[,\s]/g, '') : '';
     out.push({ date: date, type: debit ? 'expense' : 'income', amount: Math.round((debit || credit) * 100) / 100,
       description: desc, ref: col.ref != null ? String(row[col.ref] || '').trim() : '', _bal: bal });
@@ -983,6 +1007,7 @@ function parseStatement(rows) {
 }
 
 $('importFile').addEventListener('change', function (e) {
+  $('importPreview').innerHTML=''; $('mapping').innerHTML=''; UI.importData=null;
   var f = e.target.files[0]; if (!f) return;
   var reader = new FileReader();
   reader.onload = function () {
@@ -993,29 +1018,34 @@ $('importFile').addEventListener('change', function (e) {
         var r = XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: true, defval: '' });
         if (!rows.length || r.length > rows.length) rows = r;
       });
-      buildPreview(parseStatement(rows), f.name);
+      showMapping(rows,f.name);
     } catch (err) { $('importPreview').innerHTML = '<div class="card" style="color:var(--critical)">' + esc(err.message || err) + '</div>'; }
   };
   reader.readAsArrayBuffer(f);
 });
 
+function showMapping(rows,name){
+  var box=$('mapping'); box.innerHTML='<div class="row"><label>Header row <input id="headerRow" type="number" min="1" max="'+rows.length+'" value="1" style="width:80px"></label><button class="btn" id="autoMap">Try automatic mapping</button></div><div id="mapFields"></div>';
+  function fields(){var index=Number($('headerRow').value)-1;var row=rows[index]||[]; $('mapFields').innerHTML=['date','desc','debit','credit','ref','bal'].map(function(k){return '<label class="row">'+k+' <select data-map="'+k+'"><option value="">Not mapped</option>'+row.map(function(v,i){return '<option value="'+i+'">'+esc(v||('Column '+(i+1)))+'</option>';}).join('')+'</select></label>';}).join('')+'<button class="btn" id="manualMap">Preview mapped rows</button>'; $('manualMap').onclick=function(){try{var col={};document.querySelectorAll('[data-map]').forEach(function(el){if(el.value!=='')col[el.dataset.map]=Number(el.value);}); if(new Set(Object.values(col)).size!==Object.keys(col).length)throw new Error('Choose distinct columns');buildPreview(parseStatement(rows,{header:index,col:col}),name);}catch(e){fail(e);}};}
+  $('headerRow').onchange=fields;fields();$('autoMap').onclick=function(){try{buildPreview(parseStatement(rows),name);}catch(e){fail(e);}};
+  try{buildPreview(parseStatement(rows),name);}catch(e){toast('Select the account and map columns if needed.');}
+}
+
 function buildPreview(parsed, fileName) {
-  var keys = {}; S.transactions.forEach(function (t) { if (t.importKey) keys[t.importKey] = true; });
-  var manual = S.transactions.filter(function (t) { return t.source === 'manual' && !t.importKey; });
-  var used = {}, fresh = [], dup = 0;
-  parsed.forEach(function (t) {
-    if (keys[t.importKey]) { dup++; return; }
-    keys[t.importKey] = true;
-    t.category = matchRule(t);
-    var d0 = new Date(t.date + 'T00:00:00').getTime();
-    var m = manual.filter(function (x) {
-      return !used[x.id] && x.type === t.type && Math.abs(x.amount - t.amount) < 0.01 &&
-        Math.abs(new Date(x.date + 'T00:00:00').getTime() - d0) <= 3 * 864e5;
-    })[0];
-    if (m) { used[m.id] = 1; t._match = m; }
-    fresh.push(t);
+  var account = $('importAccount').value.trim();
+  if(S.transactions.some(function(t){return t.importKey&&!t.account;})) throw new Error('Existing imported rows have no account. Assign their accounts in Transactions or Google Sheets before importing.');
+  if (!account) throw new Error('Enter the bank account before importing.');
+  var keys = Object.create(null), fresh = [], dup = 0;
+  S.transactions.forEach(function(t){if(t.account===account && t.importKey) keys[t.importKey]=true;});
+  var occurrences = Object.create(null);
+  parsed.forEach(function(t){
+    t.account=account; t.category='';
+    var base=t.importKey; occurrences[base]=(occurrences[base]||0)+1;
+    if(occurrences[base]>1) t.importKey=base+'|occurrence:'+occurrences[base];
+    if(keys[t.importKey]) {dup++;return;} fresh.push(t);
   });
   UI.importData = fresh;
+  var debitTotal=fresh.reduce(function(s,t){return s+(t.type==='expense'?t.amount:0);},0), creditTotal=fresh.reduce(function(s,t){return s+(t.type==='income'?t.amount:0);},0);
   var matches = fresh.filter(function (t) { return t._match; }).length;
   var auto = fresh.filter(function (t) { return t.category; }).length;
   var dates = parsed.map(function (t) { return t.date; }).sort();
@@ -1023,6 +1053,7 @@ function buildPreview(parsed, fileName) {
     (dates.length ? ' (' + fmtDate(dates[0], true) + ' – ' + fmtDate(dates[dates.length - 1], true) + ')' : '') + ' · <b>' + (fresh.length - matches) + ' new</b>' +
     (dup ? ' · ' + dup + ' already imported (skipped)' : '') + (matches ? ' · ' + matches + ' match your manual entries' : '') +
     ' · ' + auto + ' auto-categorized</div>';
+  html += '<p class="small">Account: '+esc(account)+' · New debits: '+money(debitTotal)+' · New credits: '+money(creditTotal)+'</p>';
   if (!fresh.length) { $('importPreview').innerHTML = html + '<div class="empty">Nothing new to import.</div></div>'; return; }
   var catOpts = function (t) {
     return '<option value="">— review later —</option>' + catsFor(t.type).map(function (c) { return '<option' + (c.name === t.category ? ' selected' : '') + '>' + esc(c.name) + '</option>'; }).join('');
@@ -1042,7 +1073,7 @@ function buildPreview(parsed, fileName) {
   $('importPreview').querySelectorAll('.merge').forEach(function (c) {
     c.onchange = function () { var sel = $('importPreview').querySelector('.icat[data-i="' + c.dataset.i + '"]'); sel.disabled = c.checked; };
   });
-  $('impCancel').onclick = function () { $('importPreview').innerHTML = ''; $('importFile').value = ''; };
+  $('impCancel').onclick = function () { $('importPreview').innerHTML = ''; $('mapping').innerHTML=''; $('importFile').value = ''; };
   $('impGo').onclick = doImport;
 }
 
@@ -1053,13 +1084,14 @@ function doImport() {
     if (t._match && mergeBox && mergeBox.checked) {
       merges.push({ id: t._match.id, importKey: t.importKey, ref: t.ref, description: t.description, date: t.date });
     } else {
-      var c = {}; ['date', 'type', 'amount', 'category', 'payee', 'description', 'mode', 'note', 'ref', 'importKey'].forEach(function (k) { c[k] = t[k]; });
+      var c = {}; ['date', 'type', 'amount', 'category', 'payee', 'description', 'mode', 'note', 'ref', 'importKey', 'account'].forEach(function (k) { c[k] = t[k]; });
       rows.push(c);
     }
   });
+  if(UI.importData.some(function(t){return t.account!==$('importAccount').value.trim();})){toast('Account changed. Preview the file again.');return;}
   $('impGo').disabled = true; $('impGo').textContent = 'Importing…';
   api('importTransactions', { rows: rows, merges: merges }).then(function (res) {
-    $('importPreview').innerHTML = ''; $('importFile').value = '';
+    $('importPreview').innerHTML = ''; $('mapping').innerHTML=''; $('importFile').value = '';
     return load().then(function () {
       var un = S.transactions.filter(function (t) { return !t.category; }).length;
       toast('Imported ' + res.added + (res.merged ? ', merged ' + res.merged : '') + (res.skipped ? ', skipped ' + res.skipped : '') +
@@ -1090,7 +1122,7 @@ function drawCatRows() {
   $('catRows').querySelectorAll('[data-del]').forEach(function (b) {
     b.onclick = function () {
       var c = catDraft[+b.dataset.del];
-      if (used[c.orig]) { toast('“' + c.orig + '” is used by ' + used[c.orig] + ' transactions. Rename it instead, or recategorize those first.'); return; }
+      if (used[c.orig]) { toast('“' + esc(c.orig) + '” is used by ' + used[c.orig] + ' transactions. Rename it instead, or recategorize those first.'); return; }
       catDraft.splice(+b.dataset.del, 1); drawCatRows();
     };
   });
@@ -1101,7 +1133,7 @@ $('saveCats').onclick = function () {
   catDraft.forEach(function (c) {
     c.name = String(c.name).trim();
     if (!c.name) return;
-    if (names[c.name.toLowerCase()]) { ok = false; toast('Duplicate category: ' + c.name); }
+    if (names[c.name.toLowerCase()]) { ok = false; toast('Duplicate category: ' + esc(c.name)); }
     names[c.name.toLowerCase()] = 1;
     if (c.orig && c.orig !== c.name) renames[c.orig] = c.name;
   });
