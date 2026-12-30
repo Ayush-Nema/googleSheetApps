@@ -450,7 +450,6 @@ td.num{font-weight:650;}td:first-child{overflow-wrap:anywhere;}
       <div class="field grow"><label for="mMode">Paid by</label>
         <select id="mMode"><option>Cash</option><option>UPI</option><option>Debit Card</option><option>Credit Card</option><option>Amazon Pay</option><option>CRED</option><option>Bank</option><option>Other</option></select></div>
     </div>
-    <div class="field"><label for="mPayee">Payee / what for (optional)</label><input id="mPayee" list="payeeList" placeholder="e.g. Vegetable vendor"><datalist id="payeeList"></datalist></div>
     <div class="field"><label for="mAccount">Account</label><input id="mAccount" list="accountList" placeholder="e.g. SBI Savings or Cash"><datalist id="accountList"></datalist></div><div class="field"><label for="mNote">Note (optional)</label><input id="mNote"></div>
     <div class="field small muted" id="mDesc" style="display:none"></div>
     <div class="field small" id="mRuleWrap" style="display:none"><label class="row" style="gap:6px;color:var(--text)"><input type="checkbox" id="mRule" style="min-height:auto">
@@ -585,9 +584,6 @@ function fillCategorySelects() {
   var modes = Array.from(new Set(S.transactions.map(function(t){return t.mode;}).filter(Boolean))).sort();
   [['fAccount',accounts,'All accounts'],['fMode',modes,'All methods']].forEach(function(x){var el=$(x[0]),v=el.value;el.innerHTML='<option value="">'+x[2]+'</option>'+x[1].map(function(a){return '<option>'+esc(a)+'</option>';}).join('');el.value=v;});
   $('accountList').innerHTML=accounts.map(function(a){return '<option value="'+esc(a)+'">';}).join('');
-  var payees = {};
-  S.transactions.forEach(function (t) { if (t.payee && t.source !== 'import') payees[t.payee] = 1; });
-  $('payeeList').innerHTML = Object.keys(payees).slice(0, 200).map(function (p) { return '<option value="' + esc(p) + '">'; }).join('');
 }
 
 /* ============ Navigation ============ */
@@ -921,7 +917,6 @@ function openModal(id) {
     var o = document.createElement('option'); o.textContent = mode; o.dataset.legacy = '1'; modeSel.appendChild(o);
   }
   modeSel.value = mode;
-  $('mPayee').value = t ? t.payee : '';
   $('mNote').value = t ? t.note : ''; $('mAccount').value = t ? (t.account || '') : '';
   UI.mCat = t ? t.category : '';
   setModalType(t ? t.type : 'expense');
@@ -945,7 +940,7 @@ function saveModal(another) {
   if (!$('mDate').value) { toast('Pick a date'); return; }
   var t = UI.editing;
   var rec = { type: UI.mType, amount: Math.round(amt * 100) / 100, date: $('mDate').value, category: UI.mCat,
-    mode: $('mMode').value, account: $('mAccount').value.trim(), payee: $('mPayee').value.trim(), note: $('mNote').value.trim() };
+    mode: $('mMode').value, account: $('mAccount').value.trim(), payee: t ? (t.payee || '') : '', note: $('mNote').value.trim() };
   var btns = [$('mSave'), $('mSaveAnother')]; btns.forEach(function (b) { b.disabled = true; });
   var done = function () { btns.forEach(function (b) { b.disabled = false; }); };
   var p;
@@ -963,7 +958,7 @@ function saveModal(another) {
     done();
     toast(t ? 'Saved' : 'Added ' + money(rec.amount) + (rec.category ? ' · ' + esc(rec.category) : ''));
     fillCategorySelects();
-    if (another) { $('mAmount').value = ''; $('mPayee').value = ''; $('mNote').value = ''; UI.mCat = ''; renderModalCats(); $('mAmount').focus(); }
+    if (another) { $('mAmount').value = ''; $('mNote').value = ''; UI.mCat = ''; renderModalCats(); $('mAmount').focus(); }
     else closeModal();
     renderAll();
   }).catch(function (e) { done(); fail(e); });

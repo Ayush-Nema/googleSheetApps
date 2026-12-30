@@ -11,7 +11,7 @@ var SHEETS = {
 };
 
 var TX_HEADERS = ['id', 'date', 'type', 'amount', 'category', 'payee', 'description',
-  'mode', 'note', 'source', 'ref', 'importKey', 'createdAt'];
+  'mode', 'note', 'source', 'ref', 'importKey', 'createdAt', 'account', 'batchId'];
 var CAT_HEADERS = ['name', 'kind', 'budget', 'order'];
 var RULE_HEADERS = ['pattern', 'category', 'createdAt'];
 
@@ -21,7 +21,7 @@ var DEFAULT_CATEGORIES = [
   ['Fuel', 'expense'], ['Rent', 'expense'], ['Bills & Recharges', 'expense'],
   ['Shopping', 'expense'], ['Health', 'expense'], ['Entertainment & Subscriptions', 'expense'],
   ['Travel', 'expense'], ['EMI & Loans', 'expense'], ['Credit Card Bill', 'expense'],
-  ['Cash Withdrawal', 'expense'], ['Other', 'expense'],
+  ['Cash Withdrawal', 'excluded'], ['Other', 'expense'],
   ['Salary', 'income'], ['Interest', 'income'], ['Refunds & Cashback', 'income'], ['Other Income', 'income'],
   ['Investments & SIP', 'excluded'], ['Self Transfer', 'excluded']
 ];
@@ -50,7 +50,7 @@ var DEFAULT_RULES = [
 function doGet() {
   ensureSetup_();
   return HtmlService.createHtmlOutputFromFile('Index')
-    .setTitle('Expense tracker')
+    .setTitle('My Expenses')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1, maximum-scale=1')
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.DEFAULT);
 }
@@ -58,7 +58,7 @@ function doGet() {
 /* ---------------- Setup ---------------- */
 
 function ensureSetup_() {
-  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var ss = spreadsheet_();
   var tx = ss.getSheetByName(SHEETS.TX);
   if (!tx) {
     tx = ss.insertSheet(SHEETS.TX);
@@ -68,6 +68,9 @@ function ensureSetup_() {
     tx.getRange('A:B').setNumberFormat('@');
     tx.getRange('K:M').setNumberFormat('@');
   }
+  if (tx.getMaxColumns() < TX_HEADERS.length) tx.insertColumnsAfter(tx.getMaxColumns(), TX_HEADERS.length - tx.getMaxColumns());
+  var oldHeaders = tx.getRange(1, 1, 1, TX_HEADERS.length).getValues()[0];
+  TX_HEADERS.forEach(function(h,i) { if (!oldHeaders[i]) tx.getRange(1,i+1).setValue(h); else if (oldHeaders[i] !== h) throw new Error('Unexpected Transactions header: '+oldHeaders[i]); });
   var cat = ss.getSheetByName(SHEETS.CAT);
   if (!cat) {
     cat = ss.insertSheet(SHEETS.CAT);
@@ -91,11 +94,21 @@ function ensureSetup_() {
 }
 
 /** Run once from the editor (optional) to create the tabs and grant permissions. */
-function setup() { ensureSetup_(); }
+function setup() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  if (!ss) throw new Error('Run setup from the spreadsheet-bound script editor.');
+  PropertiesService.getScriptProperties().setProperty('SPREADSHEET_ID', ss.getId());
+  ensureSetup_();
+}
+function spreadsheet_() {
+  var id = PropertiesService.getScriptProperties().getProperty('SPREADSHEET_ID');
+  if (!id) throw new Error('Run setup once from the spreadsheet-bound Apps Script editor.');
+  return SpreadsheetApp.openById(id);
+}
 
 /* ---------------- Helpers ---------------- */
 
-function sheet_(name) { return SpreadsheetApp.getActiveSpreadsheet().getSheetByName(name); }
+function sheet_(name) { return spreadsheet_().getSheetByName(name); }
 
 function nowIso_() {
   return Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "yyyy-MM-dd'T'HH:mm:ss");
@@ -128,10 +141,11 @@ function txToRow_(t) {
   return TX_HEADERS.map(function (h) {
     var v = t[h];
     if (h === 'amount') return Number(v) || 0;
-    return v === undefined || v === null ? '' : String(v);
+    return safeText_(v);
   });
 }
 
+function safeText_(v) { var s = v == null ? '' : String(v); return /^[\s]*[=+@-]/.test(s) ? "'" + s : s; }
 function cleanTx_(t) {
   var out = {};
   TX_HEADERS.forEach(function (h) { out[h] = h === 'amount' ? Number(t[h]) || 0 : cellStr_(t[h]); });
@@ -154,10 +168,18 @@ function withLock_(fn) {
 
 function validateTx_(t) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(t.date || ''))) throw new Error('Invalid date');
-  if (!(Number(t.amount) > 0)) throw new Error('Amount must be more than 0');
+  var d = new Date(t.date + 'T00:00:00Z');
+  if (!isFinite(d.getTime()) || d.toISOString().slice(0,10) !== t.date) throw new Error('Invalid calendar date');
+  if (!isFinite(Number(t.amount)) || !(Number(t.amount) > 0)) throw new Error('Amount must be more than 0');
   if (t.type !== 'expense' && t.type !== 'income') throw new Error('Invalid type');
+  validateCategory_(t.category,t.type);
 }
 
+function validateCategory_(name,type) {
+  if (!name) return;
+  var c = readTable_(SHEETS.CAT,CAT_HEADERS).filter(function(x){return x.name===name;})[0];
+  if (!c || (c.kind !== 'excluded' && c.kind !== type)) throw new Error('Category does not match transaction type: '+name);
+}
 /* ---------------- API called from the app ---------------- */
 
 function getData() {
@@ -217,11 +239,12 @@ function setCategories(updates) {
     var col = TX_HEADERS.indexOf('category') + 1;
     var ids = sh.getRange(2, 1, last - 1, 1).getValues().map(function (r) { return String(r[0]); });
     var cats = sh.getRange(2, col, last - 1, 1).getValues();
-    var map = {};
-    updates.forEach(function (u) { map[u.id] = u.category; });
+    var map = Object.create(null);
+    var types = sh.getRange(2, 3, last-1, 1).getValues();
+    updates.forEach(function (u) { var i=ids.indexOf(String(u.id)); if(i>=0) { validateCategory_(u.category,types[i][0]); map[u.id]=safeText_(u.category); } });
     var n = 0;
     for (var i = 0; i < ids.length; i++) {
-      if (map.hasOwnProperty(ids[i])) { cats[i][0] = map[ids[i]]; n++; }
+      if (Object.prototype.hasOwnProperty.call(map,ids[i])) { cats[i][0] = map[ids[i]]; n++; }
     }
     sh.getRange(2, col, last - 1, 1).setValues(cats);
     return n;
@@ -238,44 +261,28 @@ function importTransactions(payload) {
     var sh = sheet_(SHEETS.TX);
     var existing = readTable_(SHEETS.TX, TX_HEADERS);
     var keys = {};
-    existing.forEach(function (t) { if (t.importKey) keys[String(t.importKey)] = true; });
+    existing.forEach(function (t) { if (t.importKey) keys[JSON.stringify([String(t.account || ''),String(t.importKey)])] = true; });
 
-    var now = nowIso_();
+    var now = nowIso_(), batch = uid_();
     var toAdd = [];
     var skipped = 0;
     (payload.rows || []).forEach(function (t) {
-      if (!t.importKey || keys[t.importKey]) { skipped++; return; }
+      if (!t.account || !t.importKey) throw new Error('Import requires account and key');
+      var key = JSON.stringify([String(t.account),String(t.importKey)]);
+      if (keys[key]) { skipped++; return; }
       validateTx_(t);
-      keys[t.importKey] = true;
+      keys[key] = true;
       t.id = uid_();
       t.createdAt = now;
       t.source = 'import';
+      t.batchId = batch;
       toAdd.push(txToRow_(t));
     });
     if (toAdd.length) {
       sh.getRange(sh.getLastRow() + 1, 1, toAdd.length, TX_HEADERS.length).setValues(toAdd);
     }
 
-    // merge statement rows into matching manual entries (keeps your category & note)
-    var merged = 0;
-    (payload.merges || []).forEach(function (m) {
-      if (keys[m.importKey]) return;
-      var row = findRowById_(sh, m.id);
-      if (row < 0) return;
-      var vals = sh.getRange(row, 1, 1, TX_HEADERS.length).getValues()[0];
-      var o = {};
-      TX_HEADERS.forEach(function (h, j) { o[h] = vals[j]; });
-      o.date = m.date || cellStr_(o.date);
-      o.importKey = m.importKey;
-      o.ref = m.ref || o.ref;
-      o.description = m.description || o.description;
-      o.mode = 'Bank';
-      o.source = 'manual+import';
-      sh.getRange(row, 1, 1, TX_HEADERS.length).setValues([txToRow_(o)]);
-      keys[m.importKey] = true;
-      merged++;
-    });
-    return { added: toAdd.length, skipped: skipped, merged: merged };
+    return { added: toAdd.length, skipped: skipped, merged: 0 };
   });
 }
 
@@ -317,6 +324,9 @@ function saveCategories(list, renames) {
   return withLock_(function () {
     var sh = sheet_(SHEETS.CAT);
     var last = sh.getLastRow();
+    var names = Object.create(null);
+    list.forEach(function(c){var n=String(c.name||'').trim();if(!n||names[n.toLowerCase()]||!/^(expense|income|excluded)$/.test(c.kind)||/^[\s]*[=+@-]/.test(n))throw new Error('Invalid or duplicate category: '+n);names[n.toLowerCase()]=true;});
+    readTable_(SHEETS.TX,TX_HEADERS).forEach(function(t){var n=(renames||{})[t.category]||t.category;if(n&&!list.some(function(c){return c.name===n&&(c.kind==='excluded'||c.kind===t.type);}))throw new Error('Category in use or incompatible: '+n);});
     if (last > 1) sh.getRange(2, 1, last - 1, CAT_HEADERS.length).clearContent();
     var rows = list.map(function (c, i) {
       return [String(c.name).trim(), c.kind || 'expense', Number(c.budget) || '', i + 1];
@@ -347,7 +357,7 @@ function saveCategories(list, renames) {
 
 /** Makes a dated copy of the whole spreadsheet in your Google Drive. */
 function backupNow() {
-  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var ss = spreadsheet_();
   var name = ss.getName() + ' — backup ' +
     Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd HHmm');
   var copy = ss.copy(name);
