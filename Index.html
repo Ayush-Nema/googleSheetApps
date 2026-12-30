@@ -119,19 +119,146 @@
     .chart-box.tall { height: 340px; }
     .hide-sm { display: none; }
   }
+
+/* Visual refresh: presentation only. Existing application logic is unchanged. */
+:root {
+  --bg:#f4f6f9; --surface:#ffffff; --surface-2:#f0f4f7; --border:#e1e7ed;
+  --text:#172b3b; --text-2:#526679; --accent:#087f72; --accent-ink:#fff;
+  --series-1:#168779; --series-2:#5879c9; --grid:#e5ebef;
+  --expense:#172b3b; --income:#087a53; --good:#0a865f; --warning:#b87512; --critical:#c74349;
+  --shadow:0 2px 5px rgba(25,43,58,.025),0 10px 26px rgba(25,43,58,.045);
+  --sidebar:#142b36; --sidebar-text:#b6c7cc; --sidebar-active:#284b50;
+  --accent-soft:#e5f4ef; --focus:#0b8e80; --heading:#142b36;
+}
+@media(prefers-color-scheme:dark){:root{
+  --bg:#111b24; --surface:#1b2833; --surface-2:#243440; --border:#354653;
+  --text:#e8eff3; --text-2:#a8bac7; --accent:#5dd6bf; --accent-ink:#102a29;
+  --series-1:#45baa6; --series-2:#8da9fa; --grid:#344450;
+  --expense:#e8eff3; --income:#75dbaf; --good:#75dbaf; --warning:#e8b45e; --critical:#fa9295;
+  --shadow:0 8px 24px rgba(0,0,0,.14); --sidebar:#101e28; --sidebar-text:#b4c6cf;
+  --sidebar-active:#254844; --accent-soft:#253f3e; --focus:#65d7c4; --heading:#e8eff3;
+}}
+body{font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.55;letter-spacing:.005em;background:var(--bg);}
+button,input,select,textarea{font-family:inherit;}
+button,a,input,select,textarea,summary{ -webkit-tap-highlight-color:transparent; }
+button:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid var(--focus);outline-offset:3px;}
+header{background:var(--sidebar);border:0;color:#f2fbfa;box-shadow:0 1px 0 rgba(0,0,0,.07);}
+.bar{max-width:none;gap:22px;padding:18px 24px;}
+.brand{display:flex;gap:12px;align-items:center;letter-spacing:-.035em;font-size:17px;line-height:1.15;font-weight:750;}
+.brand-mark{width:39px;height:39px;border-radius:13px;display:grid;place-items:center;background:#bce8d5;color:#154f48;font-size:22px;flex:none;box-shadow:inset 0 0 0 1px rgba(255,255,255,.35);}
+.brand-name{display:block;}.brand-caption{display:block;font-size:10px;letter-spacing:.09em;font-weight:600;text-transform:uppercase;color:#a1b9bd;margin-top:5px;}
+nav{gap:5px;}nav button{display:flex;align-items:center;gap:10px;color:var(--sidebar-text);font-size:13px;font-weight:550;padding:11px 13px;text-align:left;border:1px solid transparent;border-radius:9px;transition:background .16s,color .16s;}
+nav button:hover{background:rgba(255,255,255,.065);color:white;}nav button.active{background:var(--sidebar-active);color:#e9fff7;border-color:rgba(150,235,204,.12);font-weight:650;}
+.nav-icon{width:18px;height:18px;flex:none;stroke:currentColor;stroke-width:1.7;fill:none;stroke-linecap:round;stroke-linejoin:round;}
+.badge{background:#f3c784;color:#35260c;font-weight:700;margin-left:auto;}
+.sidebar-footer{display:none;}
+main{max-width:1500px;padding:30px 30px 110px;}
+.page-head{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin:0 0 22px;}
+.eyebrow{color:var(--accent);font-size:10px;font-weight:750;text-transform:uppercase;letter-spacing:.14em;margin:0 0 5px;}
+.page-head h1{font-size:clamp(25px,2.5vw,34px);line-height:1.15;letter-spacing:-.045em;margin:0;color:var(--heading);font-weight:730;}
+.page-head p:not(.eyebrow){color:var(--text-2);font-size:13px;margin:7px 0 0;}
+.card{min-width:0;border-radius:17px;padding:21px;box-shadow:var(--shadow);margin-bottom:18px;}
+.card h3{font-size:16px;font-weight:700;letter-spacing:-.025em;color:var(--heading);margin-bottom:14px;}
+.card>.row:first-child h3{margin-bottom:0;}
+.grid2{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;}
+.grid2>.card{margin-bottom:18px;}
+#view-dashboard>.card.row{padding:13px 16px;gap:10px;box-shadow:none;border-radius:13px;}
+#view-dashboard>.card.row:before{content:"Reporting period";font-size:11px;font-weight:700;color:var(--text-2);letter-spacing:.02em;margin-right:3px;}
+#reviewNudge{color:var(--accent);font-weight:650;}
+.kpis{gap:15px;margin-bottom:20px;grid-template-columns:repeat(4,minmax(0,1fr));}
+.kpi{position:relative;min-width:0;border-radius:16px;padding:17px 18px 19px;box-shadow:var(--shadow);overflow:hidden;min-height:133px;}
+.kpi .label{font-size:12px;font-weight:600;line-height:1.35;margin:12px 0 5px;}
+.kpi .value{font-size:clamp(21px,2.1vw,31px);line-height:1.15;letter-spacing:-.045em;font-weight:750;overflow-wrap:anywhere;}
+.kpi-mark{display:grid;place-items:center;width:30px;height:30px;border-radius:9px;background:var(--surface-2);color:var(--accent);}
+.kpi-mark svg{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;}
+.kpi:first-child{background:linear-gradient(125deg,#126b63,#164a50);border-color:transparent;color:white;}
+.kpi:first-child .label{color:#d0efea;}.kpi:first-child .kpi-mark{background:rgba(255,255,255,.15);color:white;}
+.kpi:nth-child(2) .value{color:var(--income);}
+input,select,textarea{border-radius:9px;padding:9px 11px;min-height:39px;max-width:100%;font-size:13px;transition:border-color .15s,box-shadow .15s;background:var(--surface);}
+input::placeholder,textarea::placeholder{color:var(--text-2);opacity:.8;}
+input:hover,select:hover,textarea:hover{border-color:var(--text-2);}
+input:focus,select:focus,textarea:focus{outline:0;border-color:var(--focus);box-shadow:0 0 0 3px var(--accent-soft);}
+input[type=checkbox]{accent-color:var(--accent);min-height:0;width:16px;height:16px;cursor:pointer;vertical-align:middle;}
+button.btn{font-size:13px;font-weight:600;padding:9px 14px;min-height:39px;border-radius:9px;transition:background .15s,border-color .15s,box-shadow .15s;}
+button.btn:not(:disabled):hover{background:var(--surface-2);border-color:var(--text-2);}
+button.btn.primary:not(:disabled):hover{background:var(--accent);border-color:var(--accent);filter:brightness(.94);box-shadow:0 3px 10px var(--accent-soft);}
+button.link{font-weight:600;font-size:inherit;}button.link:hover{text-decoration:underline;text-underline-offset:3px;}
+.seg{padding:3px;background:var(--surface-2);border-radius:10px;gap:3px;}.seg button{font-size:12px;font-weight:600;padding:7px 13px;border-radius:7px;background:transparent;}.seg button.sel{background:var(--surface);color:var(--accent);box-shadow:0 1px 4px rgba(0,0,0,.09);}
+.chips{gap:7px;}.chips button{font-size:12px;padding:7px 12px;border-radius:9px;}.chips button:hover{border-color:var(--accent);}.chips button.sel{background:var(--accent-soft);border-color:var(--accent);color:var(--accent);}
+.chart-box{height:280px;min-width:0;margin-top:8px;}.chart-box.tall{height:320px;}
+#view-dashboard>.grid2:first-of-type{align-items:start;}
+#catTable{max-height:255px;overflow:auto;margin-top:8px;}
+#view-dashboard .card:has(#trendChart){display:flex;flex-direction:column;}
+#view-dashboard .card:has(#trendChart) .chart-box{flex:1;min-height:320px;}
+#view-dashboard .card:has(#compositionChart) .chart-box{height:310px;}
+#view-dashboard .card:has(#catChart) .row{margin-bottom:12px;}
+#view-dashboard .card:has(#catChart) .muted.small{margin:0 0 6px!important;}
+#trendCat{max-width:170px;}
+details summary{font-weight:650;border-top:1px solid var(--border);padding-top:12px;}
+table{font-size:13px;}th,td{padding:11px 10px;vertical-align:middle;border-bottom:1px solid var(--border);}
+th{font-size:10px;letter-spacing:.07em;font-weight:750;color:var(--text-2);background:var(--surface-2);white-space:nowrap;}
+th:first-child{border-top-left-radius:8px;}th:last-child{border-top-right-radius:8px;}
+tbody tr:last-child td{border-bottom:0;}tbody tr:hover{background:var(--surface-2);}
+td.num{font-weight:650;}td:first-child{overflow-wrap:anywhere;}
+#txList>div{border:1px solid var(--border);border-radius:12px;max-height:68vh;}
+#txList table{min-width:770px;}#txList th{position:sticky;top:0;z-index:1;}#txList td{padding:10px;}
+#txList td:nth-child(3){min-width:140px;max-width:280px;overflow-wrap:anywhere;font-weight:600;}
+#txList .inlineCat{width:100%;min-width:150px;max-width:220px;font-size:12px;min-height:35px;padding:7px 9px;}
+#txList td:nth-child(4){color:var(--text-2);font-size:12px;}#txList .editTx{font-size:12px;}
+#txList tr:has(.txSelect:checked){background:var(--accent-soft);}
+.filters{grid-template-columns:minmax(150px,1.8fr) repeat(5,minmax(0,1fr));gap:9px;}
+#fSummary{font-weight:600;line-height:1.6;}#bulkApply{color:var(--accent);border-color:var(--accent);}
+#view-transactions .card:has(#txChart) .chart-box{height:260px;}
+.group{border-radius:15px;padding:19px;box-shadow:var(--shadow);margin-bottom:14px;}.group b{font-size:15px;}.group .chips{border-top:1px solid var(--border);padding-top:13px;}
+#view-import>.card{max-width:100%;}#view-import>.card .field{max-width:390px;}
+#view-import ol{background:var(--surface-2);padding:15px 18px 15px 34px!important;border-radius:11px;line-height:1.8;}
+#importFile{display:block;width:100%;border:1px dashed var(--focus);background:var(--accent-soft);padding:20px;border-radius:12px;cursor:pointer;color:var(--text-2);}
+#importFile::file-selector-button{font:inherit;font-weight:650;color:var(--accent-ink);background:var(--accent);border:0;border-radius:8px;padding:9px 15px;margin-right:14px;cursor:pointer;}
+#mapping:not(:empty){padding:16px;border:1px solid var(--border);border-radius:12px;margin:12px 0;background:var(--surface-2);}
+#mapFields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:12px;}
+#mapFields label{display:flex;flex-direction:column;align-items:stretch;font-size:12px;font-weight:600;}#mapFields select{width:100%;}#mapFields button{align-self:end;}
+#importPreview .icat{min-width:140px;}
+#view-settings table input,#view-settings table select{min-height:36px;}
+#view-settings .card:has(#catRows){overflow-x:auto;}
+#view-settings .card:has(#catRows) table{min-width:500px;}
+.track{height:9px;background:var(--surface-2);border-radius:20px;}.budget{padding:5px 0 12px;margin:0 0 10px;border-bottom:1px solid var(--border);}.budget:last-child{border:0;margin-bottom:0;}.budget .top{font-weight:600;}.budget .status{color:var(--text-2);margin-top:5px;}
+.fab{right:28px;bottom:28px;width:auto;height:48px;line-height:1;display:flex;align-items:center;gap:9px;padding:0 19px;border-radius:13px;font-size:14px;font-weight:700;background:var(--accent);color:var(--accent-ink);box-shadow:0 8px 23px rgba(12,95,85,.25);}
+.fab .plus{font-size:23px;font-weight:400;line-height:1;vertical-align:-2px;margin-right:7px;}.fab:hover{filter:brightness(.94);}
+.modal-bg{background:rgba(12,25,37,.58);backdrop-filter:blur(5px);padding:18px;}
+.modal{max-width:580px;border:1px solid var(--border);border-radius:20px;padding:26px;box-shadow:0 28px 90px rgba(0,0,0,.26);}
+.modal h2{font-size:23px;letter-spacing:-.04em;margin-bottom:19px;}.field{margin-bottom:15px;}.field label{font-weight:650;font-size:12px;margin-bottom:6px;}.modal .row>.field{min-width:0;}.amount-input{font-size:34px!important;letter-spacing:-.04em;background:var(--surface-2);border-color:transparent;}
+.modal>.row:last-child{border-top:1px solid var(--border);padding-top:16px;margin-top:10px;}
+.toast{background:var(--sidebar);color:#f0faf8;border:1px solid #41615f;box-shadow:0 10px 30px rgba(0,0,0,.2);border-radius:12px;padding:13px 18px;font-size:13px;}
+.empty{padding:27px 14px;background:var(--surface-2);border-radius:10px;margin-top:8px;font-size:13px;}.loading{border:1px solid var(--border);background:var(--surface);border-radius:16px;}
+@media(min-width:1050px){
+ header{position:fixed;inset:0 auto 0 0;width:224px;height:100vh;z-index:10;}
+ .bar{height:100%;flex-direction:column;align-items:stretch;gap:37px;padding:29px 17px 23px;}
+ .brand{padding-left:4px;}nav{flex-direction:column;overflow:visible;gap:7px;}nav button{width:100%;font-size:14px;}
+ .sidebar-footer{display:block;margin-top:auto;padding:15px 11px 0;border-top:1px solid rgba(255,255,255,.12);font-size:11px;color:var(--sidebar-text);line-height:1.7;}.sidebar-footer strong{display:block;font-size:12px;color:#e8f6f1;}
+ main{margin-left:224px;margin-right:auto;padding:35px 32px 100px;}
+}
+@media(min-width:1550px){main{padding-left:48px;padding-right:48px;}}
+@media(max-width:1200px) and (min-width:1050px){.filters{grid-template-columns:repeat(3,minmax(0,1fr));}.filters .search{grid-column:span 2;}.kpi{padding:15px 12px;}.kpi .value{font-size:23px;}.card{padding:17px;}}
+@media(max-width:1049px){.bar{flex-wrap:wrap;gap:15px;padding:15px 20px;}main{padding:25px 20px 100px;}.brand-caption{display:none;}}
+@media(max-width:800px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr));}.grid2{grid-template-columns:minmax(0,1fr);}.filters{grid-template-columns:repeat(2,minmax(0,1fr));}.filters .search{grid-column:1/-1;}#mapFields{grid-template-columns:repeat(2,minmax(0,1fr));}.kpi .value{font-size:26px;}.card{padding:16px;}.fab{right:16px;bottom:16px;}.page-head{margin-bottom:16px;}}
+@media(max-width:480px){main{padding:19px 12px 95px;}.bar{padding:12px;}.brand-mark{width:33px;height:33px;}nav button{padding:8px 10px;gap:6px;}.nav-icon{width:15px;height:15px;}.kpis{gap:9px;}.kpi{padding:13px;min-height:117px;}.kpi .value{font-size:23px;}.card{padding:13px;border-radius:13px;}.modal-bg{padding:0;}.modal{padding:18px;border-radius:18px 18px 0 0;}.chart-box.tall{height:300px;}.page-head p:not(.eyebrow){font-size:12px;}#view-dashboard>.card.row:before{width:100%;}.fab{height:44px;padding:0 14px;}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;scroll-behavior:auto!important;}}
+
+@media(max-width:1049px){.bar{width:100%;max-width:100%;min-width:0;}nav{min-width:0;max-width:100%;}nav button{flex:none;}}
 </style>
 </head>
 <body>
 <header>
   <div class="bar">
-    <div class="brand">💰 Expenses Tracker</div>
+    <div class="brand"><span class="brand-mark" aria-hidden="true">₹</span><span><span class="brand-name">Expenses Tracker</span><span class="brand-caption">Personal finance</span></span></div>
     <nav id="nav">
-      <button data-view="dashboard" class="active">Dashboard</button>
-      <button data-view="transactions">Transactions</button>
-      <button data-view="review">To review<span id="reviewBadge" class="badge" style="display:none"></span></button>
-      <button data-view="import">Import</button>
-      <button data-view="settings">Settings</button>
+      <button data-view="dashboard" class="active"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>Dashboard</button>
+      <button data-view="transactions"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/><path d="M7 4v16"/></svg>Transactions</button>
+      <button data-view="review"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V2h6v2M8 13l3 3 5-6"/></svg>To review<span id="reviewBadge" class="badge" style="display:none"></span></button>
+      <button data-view="import"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>Import</button>
+      <button data-view="settings"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/></svg>Settings</button>
     </nav>
+    <div class="sidebar-footer"><strong>Personal workspace</strong>Google Sheets &amp; Apps Script</div>
   </div>
 </header>
 
@@ -140,6 +267,7 @@
 
   <!-- DASHBOARD -->
   <section id="view-dashboard" class="view">
+    <div class="page-head"><div><p class="eyebrow">Overview</p><h1>Dashboard</h1><p>A clear view of your income, spending and monthly trends.</p></div></div>
     <div class="card row">
       <select id="periodType" aria-label="Period">
         <option value="month">Month</option>
@@ -162,16 +290,16 @@
     </div>
 
     <div class="kpis">
-      <div class="kpi"><div class="label">Spent</div><div class="value" id="kSpent">–</div></div>
-      <div class="kpi"><div class="label">Income</div><div class="value" id="kIncome">–</div></div>
-      <div class="kpi"><div class="label">Income minus expenses</div><div class="value" id="kNet">–</div></div>
-      <div class="kpi"><div class="label">Daily average spending</div><div class="value" id="kCount">–</div></div>
+      <div class="kpi"><span class="kpi-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 8h14v11H5zM8 8V5h8v3M13 13h6"/></svg></span><div class="label">Spent</div><div class="value" id="kSpent">–</div></div>
+      <div class="kpi"><span class="kpi-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3v15m-5-5 5 5 5-5M4 21h16"/></svg></span><div class="label">Income</div><div class="value" id="kIncome">–</div></div>
+      <div class="kpi"><span class="kpi-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-9m-6 0h6v6"/></svg></span><div class="label">Income minus expenses</div><div class="value" id="kNet">–</div></div>
+      <div class="kpi"><span class="kpi-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3v4m8-4v4M4 10h16m-12 5h2m4 0h2"/></svg></span><div class="label">Daily average spending</div><div class="value" id="kCount">–</div></div>
     </div>
 
     <div class="grid2">
       <div class="card">
         <div class="row"><h3 class="grow">Spending by category</h3><select id="catVisual"><option value="bar">Bar</option><option value="donut">Donut</option></select></div>
-        <div class="muted small" style="margin:-8px 0 8px">Tap a bar to see its transactions</div>
+        <div class="muted small" style="margin:-8px 0 8px">Select a chart segment or bar to see its transactions</div>
         <div class="chart-box tall"><canvas id="catChart"></canvas></div>
         <details open><summary>Category totals and share</summary><div id="catTable"></div></details>
       </div>
@@ -199,6 +327,7 @@
 
   <!-- TRANSACTIONS -->
   <section id="view-transactions" class="view">
+    <div class="page-head"><div><p class="eyebrow">Activity</p><h1>Transactions</h1><p>Explore, filter and organize your financial records.</p></div></div>
     <div class="card">
       <div class="filters">
         <input class="search" id="fSearch" type="search" placeholder="Search payee, note, description…">
@@ -243,6 +372,7 @@
 
   <!-- REVIEW -->
   <section id="view-review" class="view">
+    <div class="page-head"><div><p class="eyebrow">Organization</p><h1>To review</h1><p>Assign categories to your uncategorized transactions.</p></div></div>
     <div class="card">
       <h3>Transactions without a category</h3>
       <div class="muted small">Grouped by payee. Assign a category to the whole group, or use Transactions to categorize individual rows.</div>
@@ -252,6 +382,7 @@
 
   <!-- IMPORT -->
   <section id="view-import" class="view">
+    <div class="page-head"><div><p class="eyebrow">Data</p><h1>Import statements</h1><p>Bring your bank records into one place.</p></div></div>
     <div class="card">
       <h3>Import a bank statement</h3><div class="field"><label for="importAccount">Bank account (required)</label><input id="importAccount" placeholder="e.g. SBI Savings" list="accountList"></div><div id="mapping"></div>
       <ol class="small muted" style="margin:0 0 12px;padding-left:18px">
@@ -267,6 +398,7 @@
 
   <!-- SETTINGS -->
   <section id="view-settings" class="view">
+    <div class="page-head"><div><p class="eyebrow">Preferences</p><h1>Settings</h1><p>Manage categories, budgets and backups.</p></div></div>
     <div class="card">
       <h3>Categories &amp; monthly budgets</h3>
       <div class="muted small" style="margin-bottom:8px"><b>Spending</b> counts toward totals, <b>Income</b> is money in,
@@ -304,7 +436,7 @@
   </section>
 </main>
 
-<button class="fab" id="fab" aria-label="Add transaction">+</button>
+<button class="fab" id="fab" aria-label="Add transaction"><span class="plus" aria-hidden="true">+</span>Add transaction</button>
 
 <!-- ADD / EDIT MODAL -->
 <div class="modal-bg" id="txModal">
