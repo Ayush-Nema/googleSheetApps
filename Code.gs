@@ -48,11 +48,35 @@ var DEFAULT_RULES = [
 /* ---------------- Web app entry ---------------- */
 
 function doGet() {
+  // If the spreadsheet ID has not been initialized yet, show a clear setup message
+  // instead of throwing the generic 'Run setup once...' error from the web app.
+  var id = PropertiesService.getScriptProperties().getProperty('SPREADSHEET_ID');
+  if (!id) {
+    return HtmlService.createHtmlOutput(
+      '<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>' +
+      'body{font:16px/1.5 -apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif;background:#f6f7f9;color:#191919;margin:0;display:grid;place-items:center;min-height:100vh;padding:24px;box-sizing:border-box}' +
+      '.card{max-width:620px;background:#fff;border:1px solid #e3e6ea;border-radius:16px;padding:28px;box-shadow:0 8px 30px rgba(0,0,0,.08)}' +
+      'h1{font-size:22px;margin:0 0 10px}ol{padding-left:22px}.muted{color:#666}' +
+      '</style></head><body><div class="card"><h1>One-time setup needed</h1>' +
+      '<p class="muted">Open the Google Sheet that stores your finance data, then open <b>Extensions → Apps Script</b> and run the <b>setup</b> function once. Return to this URL and reload.</p>' +
+      '<ol><li>Open the spreadsheet.</li><li>Open Extensions → Apps Script.</li><li>Select <b>setup</b> and click Run.</li><li>Approve the permissions if prompted.</li><li>Reload this web app.</li></ol>' +
+      '<p class="muted">You only need to do this once for this Apps Script project.</p></div></body></html>'
+    ).setXFrameOptionsMode(HtmlService.XFrameOptionsMode.DEFAULT);
+  }
   ensureSetup_();
   return HtmlService.createHtmlOutputFromFile('Index')
-    .setTitle('My Expenses')
+    .setTitle('Expenses Tracker')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1, maximum-scale=1')
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.DEFAULT);
+}
+
+// Automatically initializes the spreadsheet ID when the bound spreadsheet is opened.
+// This makes the one-time setup more forgiving for future deployments.
+function onOpen() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  if (!ss) return;
+  PropertiesService.getScriptProperties().setProperty('SPREADSHEET_ID', ss.getId());
+  ensureSetup_();
 }
 
 /* ---------------- Setup ---------------- */
@@ -93,17 +117,24 @@ function ensureSetup_() {
   if (s1 && ss.getSheets().length > 1 && s1.getLastRow() === 0) ss.deleteSheet(s1);
 }
 
-/** Run once from the editor (optional) to create the tabs and grant permissions. */
+/** Run once from the spreadsheet-bound editor to initialize the project. */
 function setup() {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
-  if (!ss) throw new Error('Run setup from the spreadsheet-bound script editor.');
+  if (!ss) throw new Error('Open the spreadsheet first, then run setup from Extensions → Apps Script.');
   PropertiesService.getScriptProperties().setProperty('SPREADSHEET_ID', ss.getId());
   ensureSetup_();
+  return 'Setup complete for: ' + ss.getName();
 }
 function spreadsheet_() {
   var id = PropertiesService.getScriptProperties().getProperty('SPREADSHEET_ID');
-  if (!id) throw new Error('Run setup once from the spreadsheet-bound Apps Script editor.');
-  return SpreadsheetApp.openById(id);
+  if (id) return SpreadsheetApp.openById(id);
+  // Helpful fallback when called from the spreadsheet-bound editor / trigger.
+  var active = SpreadsheetApp.getActiveSpreadsheet();
+  if (active) {
+    PropertiesService.getScriptProperties().setProperty('SPREADSHEET_ID', active.getId());
+    return active;
+  }
+  throw new Error('Open the spreadsheet and run setup once from Extensions → Apps Script.');
 }
 
 /* ---------------- Helpers ---------------- */
